@@ -134,10 +134,54 @@ fun Application.controller() {
             launch { SseSender().changeBackground("link") }
             call.respond(mapOf("ok" to true))
         }
-        post("/presentation/{source}") {
-            val source = call.parameters["source"]
-            SseSender().presentationSource(source ?: "")
-            call.respond(mapOf("ok" to true))
+        static("/presentations") {
+            files("presentations")
+        }
+        post("/presentation") {
+            val sourceJson = call.receive<JsonObject>()
+            val sourcePath = sourceJson.get("source")?.asString?.trim()
+
+            if (sourcePath.isNullOrBlank()) {
+                call.respond(mapOf("ok" to false, "message" to "Source path is empty"))
+                return@post
+            }
+
+            val sourceDir = File(sourcePath)
+            if (!sourceDir.exists() || !sourceDir.isDirectory) {
+                call.respond(mapOf("ok" to false, "message" to "Directory not found: $sourcePath"))
+                return@post
+            }
+
+            val symlink = File("presentations", "active")
+
+            // Remove old symlink if exists
+            if (symlink.exists()) {
+                if (symlink.isDirectory && symlink.listFiles()?.isEmpty() == true) {
+                    symlink.delete()
+                } else if (symlink.exists()) {
+                    symlink.delete()
+                }
+            }
+
+            // Create new symlink
+            try {
+                val result = ProcessBuilder("ln", "-sfn", sourceDir.absolutePath, symlink.absolutePath)
+                    .redirectOutput(ProcessBuilder.Redirect.INHERIT)
+                    .redirectError(ProcessBuilder.Redirect.INHERIT)
+                    .start()
+                    .waitFor()
+
+                if (result == 0) {
+                    Log.i("Symlink created: ${symlink.absolutePath} → ${sourceDir.absolutePath}")
+                    launch { SseSender().presentationSource(sourcePath) }
+                    call.respond(mapOf("ok" to true))
+                } else {
+                    call.respond(mapOf("ok" to false, "message" to "Failed to create symlink"))
+                }
+            } catch (e: Exception) {
+                Log.e("Symlink error", e)
+                call.respond(mapOf("ok" to false, "message" to e.message))
+            }
         }
         post("/previous") {
             SseSender().previousSlide()
@@ -147,20 +191,21 @@ fun Application.controller() {
             SseSender().nextSlide()
             call.respond(mapOf("ok" to true))
         }
-        get("/list-files/{dir}") {
-            val dirParam = call.parameters["dir"]
+        get("/list-files") {
+            val dirParam = call.request.queryParameters["dir"]
             if (dirParam.isNullOrEmpty()) {
                 call.respond(mapOf("ok" to false))
                 return@get
             }
 
-            val dir = File(System.getProperty("user.home"), dirParam)
-            if (!dir.exists() || !dir.isDirectory) {
+            // Resolve symlink
+            val realDir = File(dirParam).canonicalFile
+            if (!realDir.exists() || !realDir.isDirectory) {
                 call.respond(mapOf("ok" to false))
                 return@get
             }
 
-            val files = dir.listFiles { f -> f.extension in listOf("png", "jpg", "jpeg") }
+            val files = realDir.listFiles { f -> f.extension in listOf("png", "jpg", "jpeg") }
                 ?.map { it.name }
                 ?.sorted()
                 ?: emptyList()
@@ -406,6 +451,16 @@ fun Application.controller() {
             }
             post("/removebackground") {
                 launch { SseSender().removeBackground("true") }
+                call.respond(mapOf("ok" to true))
+            }
+            post("/versebackground") {
+                val data = call.receive<JsonObject>()
+                launch { SseSender().verseBackground(data.get("color").asString) }
+                call.respond(mapOf("ok" to true))
+            }
+            post("/backgroundopacity/{opacity}") {
+                val data = call.parameters["opacity"]
+                launch { SseSender().backgroundOpacity(data.toString()) }
                 call.respond(mapOf("ok" to true))
             }
         }

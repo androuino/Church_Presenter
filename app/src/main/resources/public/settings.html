@@ -131,6 +131,19 @@
                     <label for="versionsInstalled">Bible versions installed</label>
                     <select name="versionsInstalled" id="versionsInstalled"></select>
                     <button class="btn buttonUninstall">Uninstall</button>
+                    <div class="bgcontainer">
+                        <label class="switch">
+                            <input type="checkbox" class="iosSwitch">
+                            <span class="slider"></span>
+                        </label>
+                        <button class="btn buttonSetVerseBackground">Set Background Color</button>
+                        <input type="color" class="backgroundColorPicker" name="backgroundColorPicker" value="#000000">
+                    </div>
+                    <div class="slider-panel">
+                        <label for="opacity">Background opacity:</label>
+                        <input type="range" id="opacity" class="opacityRange" min="0" max="100" value="70" step="1">
+                        <output class="opacityValue">70%</output>
+                    </div>
                 </section>
                 <section class="bibleSearchContainer">
                     <p>Search and project the Bible verse</p>

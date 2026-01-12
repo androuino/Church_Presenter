@@ -18,9 +18,12 @@ m2d2.load($ => {
     });
 });
 m2d2.ready($ => {
+    let reveal = null;
+    let globalOpacity = 0.70;
     const splashScreen = $("#splashScreen");
     const main = $("#main");
-    const lyrics = $("#lyrics");
+    //const lyrics = $("#lyrics");
+    const lyrics = document.querySelector('#lyrics');
     const mediaContainer = $("#mediaContainer");
     const info = $("#info", {
         show : false,
@@ -161,13 +164,27 @@ m2d2.ready($ => {
             console.error("Error getting verse", error);
         }, true);
     });
+    evtSource.addEventListener("versebackground", function (ev) {
+        const data = JSON.parse(ev.data);
+        if (data.data) {
+            // enable background here
+        } else {
+            // disable background
+        }
+    });
+    evtSource.addEventListener("versebackgroundopacity", function (ev) {
+        const data = JSON.parse(ev.data);
+        // change background opacity
+    });
     evtSource.addEventListener("media", function (ev) {
     });
     evtSource.addEventListener("hidelyrics", function (ev) {
-        lyrics.show = false;
+        //lyrics.show = false;
+        lyrics.style.visibility = "hidden";
     });
     evtSource.addEventListener("blackscreen", function (ev) {
-        lyrics.show = false;
+        //lyrics.show = false;
+        lyrics.style.visibility = "hidden";
         mediaContainer.innerHTML = "";
         info.show = false;
     });
@@ -175,7 +192,8 @@ m2d2.ready($ => {
     });
     // Default
     evtSource.addEventListener("showlyrics", function (ev) {
-        lyrics.show = true;
+        //lyrics.show = true;
+        lyrics.style.visibility = "visible";
         info.show = true;
     });
     evtSource.addEventListener("removebackground", function (ev) {
@@ -222,10 +240,26 @@ m2d2.ready($ => {
         loadRevealPresentation(data);
     });
     evtSource.addEventListener("next", function (ev) {
-        if (window.Reveal) Reveal.next();
+        if (reveal && typeof reveal.next === 'function') {
+            reveal.next();
+        } else {
+            console.warn("Reveal not ready for next");
+        }
     });
     evtSource.addEventListener("previous", function (ev) {
-        if (window.Reveal) Reveal.prev();
+        if (reveal && typeof reveal.prev === 'function') {
+            reveal.prev();
+        } else {
+            console.warn("Reveal not ready for prev");
+        }
+    });
+    evtSource.addEventListener("versebackground", function (ev) {
+        const data = JSON.parse(ev.data);
+        lyrics.style.backgroundColor = hexToRgba(data.data, globalOpacity);
+    });
+    evtSource.addEventListener("backgroundopacity", function (ev) {
+        const data = JSON.parse(ev.data);
+        setBackgroundOpacity(data.data);
     });
     function requestFullScreen() {
         if (document.body.requestFullscreen) {
@@ -363,32 +397,87 @@ m2d2.ready($ => {
             </div>
         `;
 
-        // Fetch the file list from server (you can expose an endpoint for this)
-        let files = [];
-        await $.get(`/list-files?dir=${encodeURIComponent(dirPath)}`, res => {
-            if (res.ok) {
-                files = res.data;
+        const encodedPath = encodeURIComponent(dirPath.data);
+
+        // Wrap $.get in a Promise to make it awaitable
+        const fileListPromise = new Promise((resolve, reject) => {
+            $.get(`/list-files?dir=${encodedPath}`, res => {
+                if (!res.ok) {
+                    console.error("Failed to list files");
+                    reject(new Error("Failed to list files"));
+                } else {
+                    resolve(res.data);
+                }
+            }, error => {
+                console.error("Error fetching file list:", error);
+                reject(error);
+            }, true);
+        });
+
+        try {
+            const files = await fileListPromise;
+
+            const slidesContainer = document.getElementById("revealSlides");
+            files.forEach(filename => {
+                const safeName = encodeURIComponent(filename);
+                const imgUrl = `/presentations/active/${safeName}`;
+
+                const section = document.createElement("section");
+                section.innerHTML = `
+                    <img src="${imgUrl}"
+                         style="width:100%; height:100%; object-fit:contain; background:#000;">
+                `;
+                slidesContainer.appendChild(section);
+            });
+
+            if (!reveal) {
+                reveal = new Reveal();  // Assuming Reveal is globally available; adjust if needed
+                await reveal.initialize({
+                    width: "100%",
+                    height: "100%",
+                    margin: 0,
+                    minScale: 1,
+                    maxScale: 1,
+                    transition: 'fade',
+                    controls: true,
+                    progress: false
+                });
+                console.log("Reveal initialized");
             }
-        }, error => {
-            console.error(error);
-        }, true);
+        } catch (err) {
+            console.error("Error loading presentation:", err);
+        }
+    }
+    function setBackgroundOpacity(opacity) {
+        const alpha = Math.max(0, Math.min(1, opacity / 100));
+        const computedStyle = window.getComputedStyle(lyrics);
+        const currentColor = computedStyle.backgroundColor;
 
-        const slidesContainer = document.getElementById("revealSlides");
-        files.forEach(filename => {
-            const section = document.createElement("section");
-            section.innerHTML = `<img src="/presentations/${filename}" style="width:100%;height:100%;object-fit:contain;">`;
-            slidesContainer.appendChild(section);
-        });
+        let r, g, b;
+        const rgbaMatch = currentColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*[\d.]+)?\)/);
+        if (rgbaMatch) {
+            r = rgbaMatch[1];
+            g = rgbaMatch[2];
+            b = rgbaMatch[3];
+        } else {
+            console.warn("No background color detected, defaulting to black");
+            r = g = b = 0;
+        }
 
-        // Initialize Reveal
-        Reveal.initialize({
-            width: "100%",
-            height: "100%",
-            controls: true,
-            progress: false,
-            loop: true,
-            //autoSlide: 5000, // auto-advance every 5s (optional)
-            transition: 'fade'
-        });
+        globalOpacity = alpha;
+        lyrics.style.backgroundColor = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+
+        console.log(`Background opacity set to ${opacity}% → alpha: ${alpha}`);
+    }
+    function hexToRgba(hex, opacity = 100) {
+        hex = hex.replace(/^#/, '');
+        if (hex.length === 3) {
+            hex = hex.split('').map(c => c + c).join('');
+        }
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+
+        return `rgba(${r}, ${g}, ${b}, ${opacity})`;
     }
 });

@@ -77,6 +77,22 @@ class SseSender {
             )
         )
     }
+    suspend fun verseBackground(data: String) {
+        EventBroadcaster.emit(
+            SseEvent(
+                event = "versebackground",
+                data = data
+            )
+        )
+    }
+    suspend fun backgroundOpacity(data: String) {
+        EventBroadcaster.emit(
+            SseEvent(
+                event = "backgroundopacity",
+                data = data
+            )
+        )
+    }
     suspend fun wifiStatus(data: String) {
         EventBroadcaster.emit(
             SseEvent(
@@ -121,7 +137,7 @@ class SseSender {
     suspend fun previousSlide() {
         EventBroadcaster.emit(
             SseEvent(
-                event = "next",
+                event = "previous",
                 data = ""
             )
         )
@@ -129,7 +145,7 @@ class SseSender {
     suspend fun nextSlide() {
         EventBroadcaster.emit(
             SseEvent(
-                event = "previous",
+                event = "next",
                 data = ""
             )
         )
