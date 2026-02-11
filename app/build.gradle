@@ -3,8 +3,8 @@ plugins {
     id 'java'
     id 'idea'
     id 'war'
-    id 'org.jetbrains.kotlin.jvm' version '2.2.0'
-    id 'org.jetbrains.kotlin.plugin.serialization' version '2.2.0'
+    id 'org.jetbrains.kotlin.jvm' version '2.0.0'
+    id 'org.jetbrains.kotlin.plugin.serialization' version '2.0.0'
     id 'com.github.johnrengelman.shadow' version '7.0.0'
 }
 
@@ -35,8 +35,9 @@ dependencies {
     def arrow = "1.2.4"
     def sparkVer = "2.9.4"
     def jSwordVer = "2.1"
-    def ktorVer = "3.3.0"
+    def ktorVer = "3.2.0"
     def logBackVer = "1.5.13"
+    def kotlinVer = "2.0.0"
 
     //implementation fileTree(dir: 'libs', include: '*.jar')
     implementation "org.apache.groovy:groovy:${groovyVer}"
@@ -52,7 +53,7 @@ dependencies {
     implementation "cloud.metaapi.sdk:metaapi-java-sdk:${metaApiVer}"
     implementation "io.github.nefilim.kjwt:kjwt-core:${kjwtCore}"
     implementation "io.arrow-kt:arrow-core:${arrow}"
-    implementation "org.jetbrains.kotlin:kotlin-stdlib:2.0.0"
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:${kotlinVer}"
     implementation "com.sparkjava:spark-core:${sparkVer}"
     implementation "org.apache.commons:commons-imaging:1.0-alpha3"
     implementation "com.github.crosswire:jsword:${jSwordVer}"

@@ -59,6 +59,20 @@ class App : SysService() {
         Database.getDefault().quit()
     }
 
+    fun nothingFunc() : Boolean {
+        Log.i("Something is not working, please check it.")
+        return modifyTheProperty(yourMyProperty())
+    }
+
+    private fun yourMyProperty() : String {
+        return "this a property need to pass"
+    }
+
+    private fun modifyTheProperty(prop: String) : Boolean {
+        val matched = prop != "Nothing close to what you are comparing to"
+        return matched
+    }
+
     companion object {
         var server: EmbeddedServer<*, *>? = null
         lateinit var sessionStorage: InMemorySessionStorage
